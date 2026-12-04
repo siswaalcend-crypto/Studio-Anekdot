@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Anekdot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: riang seperti acara kuis TV sekolah, tetapi rapi dan mudah dijalankan siswa sendiri di satu perangkat per kelompok
+   IDEA: studio siaran: layar tayangan, papan skor, giliran kelompok, jam pelajaran berjalan
+   PICTURE: layar TV berisi adegan anekdot bergerak dengan teks layar dan suara
+   COLOUR and TYPE: merah studio dominan, tinta gelap, biru tegas sebagai aksen; Baloo 2 + Nunito
+   LAYOUT: pita judul + papan skor, deret langkah misi, satu panel kerja lebar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14131c);--ink:light-dark(#1b1a2b,#f1f0f6);--mute:light-dark(#5d5a6e,#aba8ba);--red:light-dark(#e2402b,#ff5d47);--blue:light-dark(#2459e8,#8aa6ff);--soft:light-dark(#fff1ed,#2a1f24);--card:light-dark(#ffffff,#1d1c27);--line:light-dark(#ebe4e7,#35323f);--ok:light-dark(#11895a,#4fd39b);--bad:light-dark(#c62828,#ff8585)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--red);color:#fff;padding:18px max(5vw,16px) 16px}
+.toprow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-end}
+.top h1{font:800 clamp(32px,5vw,48px)/1.05 'Baloo 2',Nunito,sans-serif;margin:0}
+.top p{margin:4px 0 14px;opacity:.95}
+.elapsed{background:rgba(0,0,0,.18);border-radius:12px;padding:6px 12px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-bottom:14px}
+#board{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border:2px solid transparent;border-radius:999px;padding:5px 14px 5px 8px;font-weight:800;transition:background .3s}
+.chip.on{background:#fff;color:#1b1a2b}
+.chip i{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+.chip b{font:800 21px/1 'Baloo 2',sans-serif}
+#steps{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+#steps button{flex:none;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 15px Nunito,sans-serif;padding:0 14px;cursor:pointer}
+#steps button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#steps button.done::after{content:" ✓";color:var(--ok)}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px) 64px}
+h2{font:800 clamp(28px,4vw,40px)/1.05 'Baloo 2',sans-serif;margin:0 0 6px;text-wrap:balance}
+h3{font:800 22px/1.15 'Baloo 2',sans-serif;margin:0 0 8px}
+.lead{color:var(--mute);max-width:74ch;margin:0 0 22px}
+.dur{display:inline-block;background:var(--soft);color:var(--red);font-weight:800;border-radius:8px;padding:0 8px;white-space:nowrap}
+.meta{color:var(--mute);font-size:14px}
+.btn{min-height:44px;border-radius:12px;border:0;background:var(--red);color:#fff;font:800 16px Nunito,sans-serif;padding:0 18px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.blue{background:var(--blue);color:#fff}
+.btn[disabled]{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.grid{display:grid;gap:18px}
+.two{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.two,.cols3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card ul,.card ol{margin:6px 0 0;padding-left:20px}.card li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tv{background:#1b1a2b;border-radius:22px;padding:12px;box-shadow:0 18px 34px -22px rgba(0,0,0,.6)}
+.screen{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}
+.screen svg{position:absolute;inset:0;width:100%;height:100%}
+.sub{position:absolute;left:4%;right:4%;bottom:5%;background:rgba(12,12,22,.84);color:#fff;border-radius:10px;padding:8px 12px;font-size:clamp(13px,1.8vw,17px);line-height:1.4;text-align:center}
+.sub:empty{display:none}.sub b{color:#ffd166}
+.live{position:absolute;top:10px;left:12px;background:#e2402b;color:#fff;font:800 12px Nunito,sans-serif;padding:3px 8px;border-radius:6px;opacity:0;transition:opacity .3s}
+.playing .live{opacity:1}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 4px 2px;color:#fff}
+.ctrl .btn{background:#e2402b}.ctrl .btn.alt{background:transparent}
+.ctrl label{display:flex;gap:6px;align-items:center;font-weight:700;font-size:14px;min-height:44px;cursor:pointer}
+.ctrl input{width:20px;height:20px;accent-color:#e2402b}
+.prog{flex:1 1 140px;height:8px;background:#3b3952;border-radius:9px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:#e2402b;transition:width .4s}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.mouth{transform-box:fill-box;transform-origin:center}
+.talk .mouth{animation:talk .2s infinite alternate}
+.talk .tag rect{fill:#e2402b}
+@keyframes talk{to{transform:scaleY(2.6)}}
+@keyframes blink{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.talk .mouth{animation:none;transform:scaleY(2.2)}.timer.end{animation:none}}
+details{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:4px 16px;background:var(--card)}
+summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+.script p{margin:6px 0}.script em{color:var(--mute)}
+.pill{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:var(--soft);color:var(--red);margin-right:6px}
+.turn{display:flex;align-items:center;gap:10px;font:800 20px 'Baloo 2',sans-serif;margin-bottom:6px}
+.turn i{width:18px;height:18px;border-radius:50%;flex:none}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+.dots span{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.dots .y{background:var(--ok)}.dots .n{background:var(--bad)}.dots .c{outline:2px solid var(--ink);outline-offset:1px}
+.quote{border-left:5px solid var(--red);background:var(--soft);padding:12px 16px;border-radius:0 12px 12px 0;font-size:17px;margin:0 0 14px}
+.q{font-weight:800;font-size:18px;margin:0 0 12px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:10px;text-align:left;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 16px Nunito,sans-serif;padding:10px 14px;cursor:pointer;align-items:center;width:100%}
+.opt span{flex:none;min-width:28px;height:28px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-weight:800;padding:0 6px}
+.opt:not([disabled]):hover{border-color:var(--blue)}
+.opt[disabled]{cursor:default}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,var(--card))}
+.opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 11%,var(--card))}
+.fb{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--soft)}
+.fb b.y{color:var(--ok)}.fb b.n{color:var(--bad)}
+.parts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.parts{grid-template-columns:minmax(0,1fr)}}
+.part{border-radius:14px;padding:12px 14px;background:var(--soft);border-top:6px solid var(--red)}
+.part b{font:800 19px 'Baloo 2',sans-serif;display:block}
+.part small{display:block;color:var(--mute);margin-top:6px;font-size:14px}
+.slots{display:grid;gap:8px;margin-bottom:14px}
+.slot{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;min-height:56px}
+.slot b{font:800 16px 'Baloo 2',sans-serif;color:var(--red)}
+.slot.fill{border-style:solid}
+.slot.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card))}
+.slot.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}
+.slot .x{background:none;border:0;color:var(--ink);font:600 15px Nunito,sans-serif;text-align:left;cursor:pointer;min-height:40px;padding:0}
+.slot small{display:block;color:var(--ok);font-weight:700;margin-top:4px}
+@media(max-width:520px){.slot{grid-template-columns:minmax(0,1fr)}}
+.stmt{font:800 clamp(22px,3.2vw,32px)/1.25 'Baloo 2',sans-serif;background:var(--soft);border-radius:16px;padding:22px;margin:4px 0 16px;text-wrap:balance}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+.scroll{overflow-x:auto}
+.timer{font:800 clamp(64px,13vw,120px)/1 'Baloo 2',sans-serif;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0 14px}
+.timer.end{color:var(--red);animation:blink 1s infinite}
+.gs{display:grid;gap:10px}
+.g{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.g .nm{flex:1 1 150px;font-weight:800;display:flex;gap:8px;align-items:center}
+.g .nm i{width:14px;height:14px;border-radius:50%;flex:none}
+.g .sc{font:800 22px 'Baloo 2',sans-serif;min-width:48px;text-align:right}
+.sm{min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:800 15px Nunito,sans-serif;cursor:pointer;padding:0 12px}
+.sm.on{background:var(--ink);color:var(--bg)}
+input[type=text],select{font:16px Nunito,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;width:100%}
+label.f{display:grid;gap:4px;font-weight:700;font-size:14px;margin-bottom:10px}
+.lb{display:grid;grid-template-columns:minmax(90px,200px) minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
+.lb .bar{height:38px;border-radius:10px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;color:#fff;font:800 20px 'Baloo 2',sans-serif;transition:width .6s}
+.big{font:800 clamp(64px,12vw,110px)/1 'Baloo 2',sans-serif;color:var(--red)}
+.steps-list{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start}
+.steps-list li:last-child{border:0}
+.steps-list li::before{counter-increment:s;content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:800}
+.total{display:flex;justify-content:space-between;font-weight:800;padding-top:10px;border-top:2px solid var(--ink);margin-top:4px}
+textarea{font:16px/1.5 Nunito,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 12px;width:100%;resize:vertical}
+.lap{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft)}
+.err{color:var(--bad);font-weight:800;min-height:1em;margin:6px 0 0}
+.warn{background:color-mix(in srgb,var(--bad) 10%,var(--card));border:1px solid var(--bad);border-radius:12px;padding:12px 16px;margin-bottom:18px;font-weight:700}
+.kbar{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:0 0 14px}.kbar i{display:block;height:100%;width:100%;background:var(--red);transition:width .2s linear}
+.big2{min-width:140px;min-height:56px;font-size:20px}
+.score6{font:800 20px 'Baloo 2',sans-serif;margin-bottom:6px}.score6 b{font-size:40px;color:var(--red)}
+.cl{list-style:none;padding:0!important;margin:0}.cl li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--mute)}
+.cl li.y{color:var(--ink)}.cl li span{font-weight:800}.cl li.y span{color:var(--ok)}.cl em{font-style:normal;font-weight:800}
+@media(min-width:901px){.sticky{position:sticky;top:76px}}
+.track{background:var(--soft);border-radius:10px}.lb .bar{background:var(--red);font-size:17px;height:32px;min-width:48px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="toprow"><div><h1>Studio Anekdot</h1>
+  <p>Bahasa Indonesia Kelas X · Memahami teks anekdot dari tayangan yang ditonton dan disimak · Tugas mandiri kelompok</p></div>
+  <div class="elapsed" id="clk">Jam pelajaran: belum mulai</div></div>
+  <div id="board"></div>
+</header>
+<nav id="steps" aria-label="Langkah permainan"></nav>
+<main id="app"></main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COLORS=['#2459e8','#d97800','#0e9f6e','#c2399b','#0b93b0','#7a4fd6'];
+const PARTS=['Abstraksi','Orientasi','Krisis','Reaksi','Koda'];
+const L='ABCDE';
+
+/* ---------- tayangan ---------- */
+const SHOWS={
+ jalan:{title:'Jalan Laporan',scene:'kantor',
+  cast:{A:{n:'Pak Darto',c:'#d97800',skin:'#c98f62',hat:'hair'},B:{n:'Pak Lurah',c:'#2459e8',skin:'#e6b98e',hat:'peci'}},
+  lines:[
+   {s:'N',p:0,t:'Konon, ada satu jalan di Kelurahan Sukamaju yang terkenal sampai ke kecamatan sebelah. Bukan karena mulus, tetapi karena lubangnya.'},
+   {s:'N',p:1,t:'Suatu pagi, Pak Darto, pedagang sayur di pasar, datang ke kantor kelurahan. Ia menemui Pak Lurah yang sedang sibuk menyusun laporan akhir tahun.'},
+   {s:'A',p:2,t:'Pak Lurah, jalan depan pasar itu lubangnya sudah sebesar kolam. Kemarin ada yang mau pelihara lele di situ.'},
+   {s:'B',p:2,t:'Lho, jalan depan pasar? Di laporan saya, jalan itu sudah diperbaiki tahun lalu, Pak. Fotonya juga ada.'},
+   {s:'A',p:2,t:'Foto yang mana, Pak? Saya lewat situ tiap hari.'},
+   {s:'B',p:2,t:'Ya foto rencananya, Pak. Gambarnya bagus, kan?'},
+   {s:'A',p:3,t:'Wah, kalau begitu besok saya lewat jalan yang di laporan saja, Pak. Biar motor saya tidak masuk lubang.'},
+   {s:'N',p:4,t:'Sejak hari itu, warga menyebutnya Jalan Laporan: mulus di atas kertas, berlubang di atas aspal.'}]},
+ loket:{title:'Loket yang Beristirahat',scene:'loket',
+  cast:{A:{n:'Bu Sari',c:'#c2399b',skin:'#d9a174',hat:'hijab',hc:'#0b93b0'},B:{n:'Petugas',c:'#1f3a6b',skin:'#e6b98e',hat:'cap'}},
+  lines:[
+   {s:'N',p:0,t:'Kesabaran warga di loket pelayanan sering diuji dengan cara yang tidak terduga.'},
+   {s:'N',p:1,t:'Pagi itu, Bu Sari sudah antre sejak pukul tujuh untuk mengurus kartu keluarga. Pukul sebelas, nomornya belum juga dipanggil.'},
+   {s:'A',p:2,t:'Permisi, Pak. Nomor saya A dua puluh tujuh. Dari pagi kok yang dipanggil baru nomor lima?'},
+   {s:'B',p:2,t:'Maaf, Bu, sistemnya sedang istirahat. Silakan kembali besok.'},
+   {s:'A',p:3,t:'Wah, enak ya jadi sistem, Pak. Saya saja belum istirahat dari pagi.'},
+   {s:'N',p:4,t:'Sejak itu, Bu Sari selalu membawa bekal makan siang setiap kali mengurus surat.'}]},
+ seminar:{title:'Seminar Hemat Energi',scene:'aula',
+  cast:{A:{n:'Rani',c:'#c2399b',skin:'#d9a174',hat:'long'},B:{n:'Pak Bagas',c:'#0e9f6e',skin:'#eec29a',hat:'glasses'}},
+  lines:[
+   {s:'N',p:0,t:'Ada seminar yang judulnya mulia, tetapi pelaksanaannya membuat peserta senyum-senyum sendiri.'},
+   {s:'N',p:1,t:'Siang itu, di aula sebuah hotel, Pak Bagas menjadi pembicara seminar bertema Hemat Energi untuk Masa Depan. Lampu sorot menyala terang, AC berembus dingin, dan gorden ditutup rapat.'},
+   {s:'B',p:2,t:'Saudara-saudara, mulai hari ini matikan lampu yang tidak perlu dan kurangi pemakaian AC!'},
+   {s:'A',p:2,t:'Maaf, Pak. Matahari sedang terik di luar. Kenapa gordennya ditutup dan semua lampu dinyalakan?'},
+   {s:'B',p:3,t:'Oh, itu supaya spanduk Hemat Energi di belakang saya kelihatan jelas di kamera.'},
+   {s:'N',p:4,t:'Peserta pulang membawa satu pelajaran penting: hemat energi memang paling mudah diucapkan.'}]},
+ kelas:{title:'Kelas Paling Bersih',scene:'kelas',
+  cast:{A:{n:'Dodi',c:'#d97800',skin:'#c98f62',hat:'hair'},B:{n:'Bu Rina',c:'#0b93b0',skin:'#e6b98e',hat:'hijab',hc:'#7a4fd6'}},
+  lines:[
+   {s:'N',p:0,t:'Lomba kebersihan kelas selalu membuat sekolah mendadak berkilau, setidaknya selama sehari.'},
+   {s:'N',p:1,t:'Kamis sore, Bu Rina, wali kelas X-3, mengumpulkan murid-muridnya. Besok pagi, juri lomba kebersihan akan datang memeriksa kelas.'},
+   {s:'B',p:2,t:'Anak-anak, sapu semua sudut dan pel lantainya. Pot bunga di ruang guru kita pinjam dulu, tempat sampah juga pinjam dari kelas sebelah yang masih baru!'},
+   {s:'A',p:2,t:'Bu, pot bunga dan tempat sampahnya dikembalikan kapan?'},
+   {s:'B',p:2,t:'Lusa, setelah juri pulang.'},
+   {s:'A',p:3,t:'Oh, berarti kelas kita bersihnya pakai sistem sewa ya, Bu. Bersih harian, bukan bersih kebiasaan.'},
+   {s:'N',p:4,t:'Kelas X-3 akhirnya juara satu. Seminggu kemudian, pialanya pun ikut berdebu.'}]}
+};
+
+/* ---------- bank soal ---------- */
+const ITEMS={
+ m1:[
+  {q:'Di mana peristiwa utama dalam tayangan terjadi?',o:['Di pasar','Di kantor kelurahan','Di jalan depan pasar','Di rumah Pak Lurah'],a:1,e:'Orientasi menyebutkan Pak Darto datang ke kantor kelurahan. Di sanalah percakapan terjadi.'},
+  {q:'Apa pekerjaan Pak Darto?',o:['Pegawai kelurahan','Pedagang sayur di pasar','Tukang foto','Kontraktor jalan'],a:1,e:'Disebutkan pada orientasi: Pak Darto, pedagang sayur di pasar.'},
+  {q:'Apa masalah yang dilaporkan Pak Darto kepada Pak Lurah?',o:['Pasar akan dipindahkan ke tempat lain','Jalan di depan pasar berlubang sangat besar','Lampu jalan di depan pasar mati','Harga sayur di pasar naik'],a:1,e:'Pak Darto bilang lubangnya "sebesar kolam" sampai ada yang ingin memelihara lele. Itu cara jenaka menggambarkan kerusakan parah.'},
+  {q:'Mengapa Pak Lurah yakin jalan itu sudah baik?',o:['Ia melewatinya setiap hari','Warga lain sudah melapor bahwa jalannya bagus','Laporan dan "foto" di mejanya menyatakan jalan sudah diperbaiki','Ia baru saja meresmikan jalan baru'],a:2,e:'Pak Lurah berpegang pada laporan, bukan pada kenyataan di lapangan.'},
+  {q:'Kalimat mana yang menjadi puncak kejanggalan dalam tayangan?',o:['"Pak Lurah, jalan depan pasar itu lubangnya sudah sebesar kolam."','"Ya foto rencananya, Pak. Gambarnya bagus, kan?"','"Suatu pagi, Pak Darto datang ke kantor kelurahan."','"Foto yang mana, Pak?"'],a:1,e:'Ternyata bukti perbaikan hanyalah foto rencana. Di sinilah kejanggalan memuncak.'},
+  {q:'Bagaimana Pak Darto menanggapi jawaban Pak Lurah?',o:['Marah dan membanting meja','Menyindir balik: ia akan lewat "jalan yang di laporan" saja','Diam lalu pulang','Berterima kasih atas penjelasan Pak Lurah'],a:1,e:'Ini bagian reaksi. Pak Darto tidak marah, tetapi membalas dengan sindiran halus.'},
+  {q:'Siapa atau apa yang sebenarnya disindir dalam "Jalan Laporan"?',o:['Pedagang sayur yang suka mengeluh','Warga yang ingin memelihara lele','Aparat yang lebih mementingkan laporan daripada kerja nyata','Tukang foto keliling'],a:2,e:'Anekdot ini mengkritik pelayanan publik yang sibuk membuat laporan bagus padahal masalah warga belum selesai.'},
+  {q:'Apa makna ungkapan "mulus di atas kertas, berlubang di atas aspal"?',o:['Jalan itu sedang dalam perbaikan','Laporan tidak sesuai dengan kenyataan','Kertas laporan lebih mahal daripada aspal','Warga suka menulis di jalan'],a:1,e:'Ungkapan pada bagian koda ini merangkum sindirannya: yang tercatat baik, kenyataannya rusak.'}],
+ m2:[
+  {src:'loket',quote:SHOWS.loket.lines[1].t,a:1,e:'Memperkenalkan tokoh (Bu Sari), waktu (pagi), dan situasi (antre). Itu ciri orientasi.'},
+  {src:'seminar',quote:'"Saudara-saudara, mulai hari ini matikan lampu yang tidak perlu dan kurangi pemakaian AC!"',a:2,e:'Kejanggalan muncul: pembicara menyuruh berhemat di ruangan yang boros energi.'},
+  {src:'loket',quote:SHOWS.loket.lines[5].t,a:4,e:'Penutup yang menunjukkan akibat cerita. Itu koda.'},
+  {src:'seminar',quote:SHOWS.seminar.lines[0].t,a:0,e:'Kalimat pembuka yang memberi gambaran umum isi cerita. Itu abstraksi.'},
+  {src:'loket',quote:'"Wah, enak ya jadi sistem, Pak. Saya saja belum istirahat dari pagi."',a:3,e:'Tanggapan tokoh atas masalah, berisi sindiran halus. Itu reaksi.'},
+  {src:'seminar',quote:'Siang itu, di aula sebuah hotel, Pak Bagas menjadi pembicara seminar bertema Hemat Energi untuk Masa Depan.',a:1,e:'Ada waktu, tempat, dan tokoh. Itu orientasi.'},
+  {src:'loket',quote:'"Maaf, Bu, sistemnya sedang istirahat. Silakan kembali besok."',a:2,e:'Masalah utama yang janggal: sistem bisa "istirahat" padahal warga sudah menunggu lama.'},
+  {src:'seminar',quote:'"Oh, itu supaya spanduk Hemat Energi di belakang saya kelihatan jelas di kamera."',a:3,e:'Jawaban Pak Bagas menanggapi pertanyaan Rani dan justru membuka sindirannya. Itu reaksi.'},
+  {src:'loket',quote:SHOWS.loket.lines[0].t,a:0,e:'Gambaran umum di awal cerita. Itu abstraksi.'},
+  {src:'seminar',quote:SHOWS.seminar.lines[5].t,a:4,e:'Simpulan di akhir cerita. Itu koda.'}],
+ m5:[
+  {quote:'Sejak hari itu, warga menyebutnya Jalan Laporan.',q:'Frasa "Sejak hari itu" menunjukkan kaidah kebahasaan apa?',o:['Penanda waktu yang mengurutkan peristiwa','Kata seru untuk mengungkapkan kekaguman','Kata kerja yang menyatakan tindakan','Kalimat perintah'],a:0,e:'Anekdot bercerita secara runtut, jadi banyak memakai penanda waktu seperti sejak itu, lalu, kemudian, suatu pagi.'},
+  {quote:'"Foto yang mana, Pak? Saya lewat situ tiap hari."',q:'Pertanyaan Pak Darto ini lebih tepat disebut…',o:['Pertanyaan untuk meminta data foto','Pertanyaan retoris yang menyindir, karena ia tahu jalan itu rusak','Kalimat berita biasa','Kalimat perintah halus'],a:1,e:'Pak Darto tidak sungguh-sungguh mencari foto. Pertanyaan retoris sering dipakai untuk menunjukkan kejanggalan.'},
+  {quote:'"Saudara-saudara, mulai hari ini matikan lampu yang tidak perlu dan kurangi pemakaian AC!"',q:'Kalimat Pak Bagas termasuk jenis kalimat…',o:['Kalimat tanya','Kalimat perintah','Kalimat seru tentang kekaguman','Kalimat pasif'],a:1,e:'Ada kata kerja perintah (matikan, kurangi) dan tanda seru. Lucunya, ia sendiri tidak melakukannya.'},
+  {quote:'Ia menemui Pak Lurah yang sedang sibuk menyusun laporan akhir tahun.',q:'Kata "menemui" dan "menyusun" termasuk…',o:['Kata sifat','Kata kerja aksi (material)','Kata keterangan tempat','Kata sapaan'],a:1,e:'Kata kerja aksi menunjukkan tindakan tokoh dan menggerakkan alur cerita.'},
+  {quote:'"Wah, enak ya jadi sistem, Pak."',q:'Kata "Wah" dalam reaksi Bu Sari berfungsi sebagai…',o:['Kata seru (interjeksi) yang menegaskan perasaan dan nada menyindir','Konjungsi yang menghubungkan dua kalimat','Kata ganti orang','Keterangan waktu'],a:0,e:'Kata seru memberi warna emosi pada dialog sehingga sindirannya terasa.'},
+  {quote:'"Lho, jalan depan pasar?"',q:'Kata "Lho" pada ucapan Pak Lurah menunjukkan…',o:['Perintah kepada Pak Darto','Rasa heran atau kaget (kata seru)','Urutan waktu kejadian','Tempat terjadinya peristiwa'],a:1,e:'"Lho" adalah kata seru yang menandakan keheranan. Pak Lurah heran karena laporannya berkata lain.'},
+  {q:'Mengapa teks anekdot banyak memakai kalimat langsung (dialog bertanda petik)?',o:['Agar teks terlihat lebih panjang','Agar tokoh terasa hidup dan kelucuan muncul lewat percakapan','Karena anekdot wajib berbentuk naskah drama','Agar pembaca tidak perlu menyimpulkan apa pun'],a:1,e:'Kelucuan anekdot sering lahir dari jawaban tokoh yang tak terduga.'},
+  {q:'Kelompok kata mana yang SEMUANYA konjungsi temporal?',o:['karena, sebab, sehingga','tetapi, namun, sedangkan','lalu, kemudian, sejak itu','jika, apabila, asalkan'],a:2,e:'Konjungsi temporal menyatakan urutan waktu. Kelompok lain menyatakan sebab-akibat, pertentangan, dan syarat.'},
+  {quote:'Lampu sorot menyala terang, AC berembus dingin, dan gorden ditutup rapat.',q:'Mengapa kalimat deskripsi ini penting dalam "Seminar Hemat Energi"?',o:['Menjelaskan cara kerja AC','Menyiapkan kontras dengan pesan hemat energi sehingga sindirannya kena','Menunjukkan bahwa hotel itu mewah','Merupakan bagian koda'],a:1,e:'Orientasi yang rinci menyiapkan kejanggalan. Tanpa detail ini, ucapan Pak Bagas tidak terasa lucu.'},
+  {quote:'"Wah, kalau begitu besok saya lewat jalan yang di laporan saja, Pak."',q:'Mengapa kalimat Pak Darto ini terasa lucu sekaligus menyindir?',o:['Karena Pak Darto salah menyebut nama jalan','Karena memakai logika terbalik: seolah jalan di laporan bisa dilewati, padahal itu hanya di kertas','Karena Pak Darto mengajak Pak Lurah jalan-jalan','Karena kalimatnya sangat panjang'],a:1,e:'Ironi atau logika terbalik adalah cara halus menyindir: yang dikatakan berlawanan dengan kenyataan.'}]
+};
+ITEMS.m2.forEach(it=>{it.q='Penggalan ini termasuk bagian struktur apa?';it.o=PARTS});
+
+const SUSUN=[
+ {t:'Rapat yang Efisien',p:['Pak Kepala Dinas terkenal sangat rajin mengadakan rapat.','Senin pagi, ia mengumpulkan seluruh staf untuk membahas cara mengurangi waktu rapat.','Rapat itu berlangsung lima jam dan belum juga mencapai kesimpulan.','Seorang staf berbisik, "Kalau begini, minggu depan kita rapat lagi untuk membahas kenapa rapat hari ini terlalu lama."','Sejak itu, kalender kantor selalu penuh dengan rapat tentang rapat.']},
+ {t:'Bebas Macet',p:['Janji kampanye memang paling enak didengar.','Menjelang pemilihan, seorang calon wali kota berpidato di tengah kota.','"Kalau saya terpilih, kota ini bebas macet!" serunya, sementara rombongan mobilnya membuat jalan macet dua kilometer.','Pedagang kaki lima di dekat panggung berkata, "Pak, mulai bebas macetnya dari rombongan Bapak saja."','Hari itu warga belajar bahwa janji dan kenyataan bisa terpisah dua kilometer.']},
+ {t:'Kerja Sama',p:['Kerja kelompok kadang lebih mirip kerja satu orang.','Di sebuah SMA, Andi, Budi, Citra, dan Dewi mendapat tugas membuat makalah.','Saat presentasi, guru bertanya siapa yang mengerjakan bab satu, dua, dan tiga. Semua anggota menunjuk Citra.','Citra menghela napas, "Bu, nama kelompok kami memang Kerja Sama, tapi yang kerja cuma sama saya."','Sejak itu, guru meminta setiap anggota menuliskan bagian yang ia kerjakan.']},
+ {t:'Antre Tertib',p:['Budaya antre sering kalah oleh budaya kenal orang dalam.','Di sebuah rumah sakit, puluhan pasien sudah menunggu sejak subuh.','Seorang pria berbaju rapi datang belakangan, lalu langsung dipanggil masuk sambil tersenyum kepada petugas.','Seorang nenek bertanya, "Nak, nomor antrean itu dibagi menurut jam datang atau menurut siapa kenal siapa?"','Petugas terdiam, dan minggu berikutnya papan antrean elektronik dipasang di dinding.']},
+ {t:'Kawasan Tanpa Rokok',p:['Tulisan larangan kadang hanya berlaku untuk pembaca tertentu.','Di depan sebuah kantor terpasang papan besar bertuliskan "Kawasan Tanpa Rokok".','Tepat di bawah papan itu, dua petugas asyik merokok sambil mengobrol.','Ketika seorang tamu menegur, salah satu petugas menjawab, "Tenang, Pak, papannya menghadap ke jalan, bukan ke kami."','Tamu itu pulang dengan pemahaman baru tentang arah sebuah aturan.']},
+ {t:'Sekolah Hijau',p:['Program sekolah hijau ternyata bisa berwarna-warni.','Sebuah sekolah meraih penghargaan sekolah peduli lingkungan dan mengadakan perayaan di lapangan.','Perayaan itu memakai ratusan gelas plastik, balon, dan kotak styrofoam yang berserakan setelah acara.','Penjaga sekolah berkata sambil menyapu, "Hijaunya cukup di piagam saja, ya. Lapangannya biar warna-warni."','Esok harinya piagam dipajang di lobi, sementara sampahnya menunggu di tong yang penuh.']}];
+
+const REBUT=[
+ {s:'Koda wajib ada di setiap teks anekdot.',a:0,e:'Koda bersifat opsional. Banyak anekdot selesai di bagian reaksi.'},
+ {s:'Tokoh dalam anekdot boleh tokoh rekaan.',a:1,e:'Tokoh anekdot bisa nyata atau rekaan, seperti Pak Darto dan Bu Sari.'},
+ {s:'Reaksi adalah tanggapan tokoh terhadap krisis.',a:1,e:'Benar. Reaksi sering menjadi tempat sindiran paling tajam.'},
+ {s:'Tujuan anekdot hanya membuat orang tertawa.',a:0,e:'Anekdot juga menyampaikan kritik atau sindiran.'},
+ {s:'Pertanyaan retoris sering dipakai untuk menyindir.',a:1,e:'Contohnya: "Foto yang mana, Pak?"'},
+ {s:'Abstraksi berisi puncak kejanggalan cerita.',a:0,e:'Puncak kejanggalan ada di krisis. Abstraksi adalah gambaran umum di awal.'},
+ {s:'Lalu, kemudian, dan sejak itu termasuk konjungsi temporal.',a:1,e:'Ketiganya menandai urutan waktu.'},
+ {s:'Dalam "Jalan Laporan", yang disindir adalah Pak Darto.',a:0,e:'Yang disindir adalah aparat yang lebih percaya laporan daripada kenyataan.'},
+ {s:'Teks anekdot umumnya diceritakan dalam bentuk lampau.',a:1,e:'Anekdot menceritakan kejadian yang sudah terjadi: suatu pagi, siang itu.'},
+ {s:'Anekdot yang baik menghina fisik tokoh agar lebih lucu.',a:0,e:'Anekdot menyindir perilaku atau kebijakan dengan santun, bukan merendahkan fisik.'},
+ {s:'Orientasi menjelaskan siapa, di mana, dan kapan.',a:1,e:'Orientasi memberi latar cerita.'},
+ {s:'Saat menyimak video, dialog kunci biasanya ada di bagian krisis dan reaksi.',a:1,e:'Di dua bagian itulah kejanggalan dan sindiran muncul.'},
+ {s:'Anekdot hanya bisa berupa teks tertulis, tidak bisa berbentuk video.',a:0,e:'Anekdot bisa disajikan lewat tulisan, lisan, komik, maupun video.'},
+ {s:'Dalam "Seminar Hemat Energi", pertanyaan Rani termasuk bagian krisis.',a:1,e:'Pertanyaan Rani memunculkan kejanggalan utama.'}];
+
+const QUIZ=[
+ {q:'Teks anekdot adalah…',o:['Cerita panjang tentang perjalanan hidup seorang tokoh','Cerita singkat yang lucu atau menggelitik dan mengandung kritik atau sindiran','Teks yang menjelaskan proses terjadinya fenomena alam','Teks yang berisi langkah-langkah melakukan sesuatu'],a:1,e:'Anekdot itu singkat, lucu, dan menyimpan kritik terhadap orang, kebijakan, atau peristiwa.'},
+ {q:'Tujuan utama teks anekdot adalah…',o:['Menyampaikan kritik atau sindiran secara jenaka','Melaporkan hasil pengamatan secara objektif','Membujuk pembaca membeli produk','Menjelaskan istilah ilmiah'],a:0,e:'Kelucuan adalah kemasannya; isinya kritik.'},
+ {q:'Urutan struktur teks anekdot yang tepat adalah…',o:['Orientasi – abstraksi – krisis – koda – reaksi','Abstraksi – orientasi – krisis – reaksi – koda','Abstraksi – krisis – orientasi – reaksi – koda','Krisis – reaksi – orientasi – abstraksi – koda'],a:1,e:'Pembuka, latar, kejanggalan, tanggapan, lalu penutup.'},
+ {q:'Bagian krisis dalam teks anekdot berisi…',o:['Gambaran umum isi cerita','Penutup dan pesan cerita','Kejadian janggal atau masalah utama yang memancing tawa','Daftar tokoh yang muncul'],a:2,e:'Krisis adalah puncak kejanggalan dalam cerita.'},
+ {q:'Pernyataan yang benar tentang koda adalah…',o:['Koda wajib ada dan selalu berupa pertanyaan','Koda adalah penutup atau simpulan dan sifatnya opsional','Koda selalu terletak di awal cerita','Koda berisi tanggapan tokoh atas masalah'],a:1,e:'Tanggapan tokoh atas masalah adalah reaksi, bukan koda.'},
+ {q:'Saat menyimak video anekdot, cara paling tepat menemukan sindirannya adalah…',o:['Menghafal nama semua tokoh','Fokus pada musik latar video','Mencatat dialog kunci, lalu bertanya: kejanggalan apa yang ditunjukkan dan siapa yang disindir?','Menghitung durasi video'],a:2,e:'Dialog kunci biasanya ada di bagian krisis dan reaksi.'},
+ {q:'"Seorang pejabat berpidato tentang pentingnya disiplin waktu. Acara itu dimulai satu jam terlambat karena menunggu sang pejabat datang." Sindiran cerita ini ditujukan kepada…',o:['Peserta yang datang tepat waktu','Orang yang tidak menjalankan nasihatnya sendiri','Panitia yang menyiapkan acara','Jam dinding di ruang acara'],a:1,e:'Polanya sama dengan "Seminar Hemat Energi": menasihati, tetapi tidak menjalankannya.'},
+ {q:'Unsur berikut yang BUKAN kaidah kebahasaan khas teks anekdot adalah…',o:['Kalimat langsung (dialog)','Konjungsi temporal seperti lalu dan kemudian','Pertanyaan retoris','Istilah ilmiah yang padat dan definisi baku'],a:3,e:'Istilah ilmiah dan definisi baku lebih khas pada teks laporan hasil observasi atau eksplanasi.'},
+ {q:'Perbedaan utama anekdot dengan lelucon biasa adalah…',o:['Anekdot selalu lebih lucu','Anekdot mengandung kritik atau pesan, sedangkan lelucon bisa sekadar menghibur','Lelucon selalu memakai tokoh nyata','Anekdot tidak boleh memakai dialog'],a:1,e:'Anekdot mengajak tertawa sekaligus berpikir.'},
+ {q:'Dalam "Seminar Hemat Energi", pertanyaan Rani "Kenapa gordennya ditutup dan semua lampu dinyalakan?" termasuk bagian…',o:PARTS,a:2,e:'Pertanyaan Rani memunculkan kejanggalan utama. Jawaban Pak Bagas sesudahnya adalah reaksi.'},
+ {q:'Dalam "Loket yang Beristirahat", kalimat "Wah, enak ya jadi sistem, Pak" menyindir…',o:['Bu Sari yang datang terlalu pagi','Pelayanan publik yang membuat warga menunggu lama dengan alasan sistem','Komputer yang rusak karena terlalu tua','Petugas yang sedang makan siang'],a:1,e:'Bu Sari menyindir pelayanan yang tidak memikirkan warga yang sudah menunggu berjam-jam.'},
+ {q:'Kalimat yang paling tepat dijadikan abstraksi adalah…',o:['"Permisi, Pak. Nomor saya A dua puluh tujuh."','Sejak itu, ia selalu membawa bekal.','Janji kampanye memang paling enak didengar.','Pedagang itu tertawa lalu pulang.'],a:2,e:'Abstraksi memberi gambaran umum tentang isi dan arah sindiran cerita.'},
+ {q:'Dalam "Kelas Paling Bersih", apa yang disindir?',o:['Juri lomba yang terlalu teliti','Kebersihan yang hanya dilakukan demi lomba, bukan menjadi kebiasaan','Siswa yang malas menyapu','Kelas sebelah yang punya tempat sampah baru'],a:1,e:'Koda "pialanya pun ikut berdebu" menegaskan bahwa kebersihan itu hanya sesaat.'},
+ {q:'Mengapa anekdot sebaiknya menyindir perilaku atau kebijakan, bukan fisik seseorang?',o:['Agar teks lebih panjang','Karena kritik yang santun lebih bisa diterima dan tidak merendahkan orang','Karena fisik seseorang sulit dideskripsikan','Karena anekdot dilarang memakai tokoh manusia'],a:1,e:'Tujuan anekdot adalah memperbaiki keadaan lewat kritik, bukan mempermalukan orang.'},
+ {q:'Urutkan: (1) Petugas berkata sistem sedang istirahat. (2) Bu Sari antre sejak pagi. (3) Bu Sari membalas dengan sindiran. (4) Sejak itu Bu Sari membawa bekal.',o:['1 – 2 – 3 – 4','2 – 1 – 3 – 4','2 – 3 – 1 – 4','3 – 2 – 1 – 4'],a:1,e:'Orientasi (2), krisis (1), reaksi (3), koda (4).'}];
+
+/* ---------- adegan tayangan ---------- */
+function person(x,who,c){
+  const hc=c.hc||'#7a4fd6';
+  const H={
+    peci:['',`<rect x="-30" y="112" width="60" height="24" rx="5" fill="#1d1d1d"/>`],
+    hair:['',`<path d="M-40 158a40 40 0 0 1 80 0q-18-16-40-12q-22-4-40 12z" fill="#2b1b12"/>`],
+    long:[`<path d="M-46 222V160a46 46 0 0 1 92 0v62z" fill="#3a2316"/>`,`<path d="M-40 156a40 40 0 0 1 80 0q-40-22-80 0z" fill="#3a2316"/>`],
+    glasses:['',`<path d="M-40 156a40 40 0 0 1 80 0q-20-10-40-8q-20-2-40 8z" fill="#9a9a9a"/><g fill="none" stroke="#222" stroke-width="3"><circle cx="-14" cy="160" r="10"/><circle cx="14" cy="160" r="10"/><path d="M-4 160h8"/></g>`],
+    hijab:[`<path d="M-52 166a52 56 0 0 1 104 0v52q-52 26-104 0z" fill="${hc}"/>`,`<path d="M-42 152a42 42 0 0 1 84 0q-42-18-84 0z" fill="${hc}"/>`],
+    cap:['',`<path d="M-38 146a38 32 0 0 1 76 0z" fill="#1f3a6b"/><rect x="-4" y="140" width="58" height="9" rx="4" fill="#1f3a6b"/><circle cx="0" cy="128" r="5" fill="#ffd166"/>`]
+  }[c.hat];
+  return `<g class="who who-${who}" transform="translate(${x} 0)">
+    <rect x="-44" y="200" width="88" height="120" rx="36" fill="${c.c}"/>
+    <rect x="-44" y="200" width="20" height="120" rx="10" fill="#fff" opacity=".14"/>${H[0]}
+    <circle cx="0" cy="160" r="40" fill="${c.skin}"/>
+    <circle cx="-14" cy="160" r="4" fill="#222"/><circle cx="14" cy="160" r="4" fill="#222"/>
+    <ellipse class="mouth" cx="0" cy="182" rx="9" ry="3" fill="#7a2a2a"/>${H[1]}
+    <g class="tag"><rect x="-56" y="82" width="112" height="26" rx="8" fill="rgba(0,0,0,.6)"/><text x="0" y="100" text-anchor="middle" fill="#fff" font-family="Nunito,sans-serif" font-weight="800" font-size="15">${c.n}</text></g></g>`;
+}
+const TX='font-family="Nunito,sans-serif" font-weight="800"';
+function scene(sh){
+  const A=person(170,'A',sh.cast.A),B=person(470,'B',sh.cast.B);
+  if(sh.scene==='kantor')return `<svg viewBox="0 0 640 360" role="img" aria-label="Adegan kantor kelurahan">
+    <rect width="640" height="360" fill="#f3d6b3"/>
+    <rect x="34" y="40" width="140" height="104" rx="6" fill="#9fd3f0" stroke="#fff" stroke-width="8"/><path d="M104 40v104M34 92h140" stroke="#fff" stroke-width="6"/>
+    <rect x="224" y="24" width="196" height="44" rx="8" fill="#2459e8"/><text x="322" y="52" text-anchor="middle" fill="#fff" ${TX} font-size="15">KANTOR KELURAHAN</text>
+    <rect x="490" y="24" width="116" height="84" rx="4" fill="#fff" stroke="#5b4636" stroke-width="5"/><path d="M500 98l40-60h20l36 60z" fill="#555"/><path d="M548 44v50" stroke="#fff" stroke-width="3" stroke-dasharray="7 6"/><text x="548" y="124" text-anchor="middle" ${TX} font-size="12" fill="#5b4636">FOTO RENCANA</text>
+    <rect y="292" width="640" height="68" fill="#a7683e"/><rect y="292" width="640" height="6" fill="#8b5530"/>
+    ${A}${B}
+    <rect x="372" y="236" width="230" height="80" rx="6" fill="#6b3f22"/><rect x="362" y="226" width="250" height="16" rx="4" fill="#87512d"/>
+    <rect x="530" y="206" width="56" height="22" rx="2" fill="#fff"/><rect x="534" y="198" width="52" height="10" rx="2" fill="#f2f2f2"/><rect x="390" y="212" width="60" height="16" rx="2" fill="#fdfdfd" transform="rotate(-4 420 220)"/></svg>`;
+  if(sh.scene==='loket')return `<svg viewBox="0 0 640 360" role="img" aria-label="Adegan loket pelayanan">
+    <rect width="640" height="360" fill="#dfe8ef"/>
+    <rect x="360" y="20" width="250" height="50" rx="8" fill="#1f3a6b"/><text x="485" y="52" text-anchor="middle" fill="#fff" ${TX} font-size="18">LOKET 3</text>
+    <rect x="236" y="22" width="104" height="48" rx="8" fill="#111"/><text x="288" y="56" text-anchor="middle" fill="#ff4d3d" ${TX} font-size="26" font-family="monospace">A-05</text>
+    <circle cx="80" cy="64" r="34" fill="#fff" stroke="#1f3a6b" stroke-width="5"/><path d="M80 64V42M80 64l-17 9" stroke="#1b1a2b" stroke-width="4" stroke-linecap="round"/>
+    <g fill="#7f8c99"><rect x="20" y="236" width="60" height="12" rx="4"/><rect x="26" y="248" width="6" height="44"/><rect x="68" y="248" width="6" height="44"/></g>
+    <rect y="292" width="640" height="68" fill="#b9c4cf"/>
+    ${A}${B}
+    <rect x="360" y="110" width="250" height="118" rx="6" fill="#bfe3f5" opacity=".45" stroke="#8fb3c9" stroke-width="4"/><rect x="430" y="196" width="110" height="32" rx="4" fill="#dfe8ef" stroke="#8fb3c9" stroke-width="3"/>
+    <rect x="350" y="226" width="270" height="16" rx="4" fill="#5c6f82"/><rect x="360" y="242" width="250" height="76" fill="#76889a"/>
+    <rect x="380" y="256" width="210" height="40" rx="6" fill="#fff" opacity=".9"/><text x="485" y="281" text-anchor="middle" fill="#c62828" ${TX} font-size="15">SISTEM ISTIRAHAT</text></svg>`;
+  if(sh.scene==='kelas')return `<svg viewBox="0 0 640 360" role="img" aria-label="Adegan ruang kelas">
+    <rect width="640" height="360" fill="#f6ecc8"/>
+    <rect x="200" y="22" width="270" height="110" rx="6" fill="#2f4a3a" stroke="#8b5530" stroke-width="8"/>
+    <text x="335" y="62" text-anchor="middle" fill="#f4f4f4" font-family="Nunito,sans-serif" font-size="17" font-weight="600">Besok: Juri Lomba</text><text x="335" y="88" text-anchor="middle" fill="#f4f4f4" font-family="Nunito,sans-serif" font-size="17" font-weight="600">Kebersihan Kelas!</text>
+    <rect x="30" y="40" width="120" height="100" rx="6" fill="#9fd3f0" stroke="#fff" stroke-width="8"/><path d="M90 40v100M30 90h120" stroke="#fff" stroke-width="6"/>
+    <g transform="translate(560 40)"><path d="M0 0h40l-6 34h-28z" fill="#ffd166"/><rect x="12" y="34" width="16" height="10" fill="#d4a017"/><rect x="4" y="44" width="32" height="8" rx="2" fill="#8b5530"/></g>
+    <path d="M598 300l-30-150" stroke="#8b5530" stroke-width="6"/><path d="M590 300l-16 -22h44z" fill="#d9b26b"/>
+    <rect y="292" width="640" height="68" fill="#cfc2a3"/><path d="M0 326h640M160 292v68M320 292v68M480 292v68" stroke="#b9ab89" stroke-width="2"/>
+    ${A}${B}
+    <rect x="380" y="236" width="200" height="80" rx="6" fill="#8b5530"/><rect x="370" y="226" width="220" height="16" rx="4" fill="#a7683e"/>
+    <path d="M520 226l-6-30h40l-6 30z" fill="#c2552d"/><circle cx="526" cy="186" r="12" fill="#e2402b"/><circle cx="544" cy="182" r="12" fill="#ffd166"/><circle cx="535" cy="168" r="11" fill="#c2399b"/></svg>`;
+  return `<svg viewBox="0 0 640 360" role="img" aria-label="Adegan aula seminar">
+    <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff6c2" stop-opacity=".95"/><stop offset="1" stop-color="#fff6c2" stop-opacity="0"/></radialGradient></defs>
+    <rect width="640" height="360" fill="#3d3150"/>
+    <g fill="#b3263a"><rect width="70" height="300"/><rect x="570" width="70" height="300"/></g>
+    <g stroke="#8d1c2d" stroke-width="5"><path d="M18 0v300M44 0v300M596 0v300M622 0v300"/></g>
+    <rect x="160" y="14" width="320" height="58" rx="8" fill="#0e9f6e"/><text x="320" y="42" text-anchor="middle" fill="#fff" ${TX} font-size="20">HEMAT ENERGI</text><text x="320" y="62" text-anchor="middle" fill="#dff8ec" font-family="Nunito,sans-serif" font-size="13">untuk Masa Depan</text>
+    <circle cx="110" cy="40" r="44" fill="url(#glow)"/><circle cx="110" cy="40" r="10" fill="#fff6c2"/><circle cx="530" cy="40" r="44" fill="url(#glow)"/><circle cx="530" cy="40" r="10" fill="#fff6c2"/>
+    <rect x="290" y="120" width="70" height="26" rx="6" fill="#e9eef3"/><path d="M298 152q6 8 0 16M318 152q6 8 0 16M338 152q6 8 0 16" stroke="#bfe6ff" stroke-width="3" fill="none"/>
+    <rect y="292" width="640" height="68" fill="#5a4636"/>
+    ${A}${B}
+    <path d="M430 230h84l-8 86h-68z" fill="#6b3f22"/><rect x="424" y="222" width="96" height="14" rx="4" fill="#87512d"/><path d="M472 222l14-26" stroke="#222" stroke-width="4"/><circle cx="488" cy="192" r="6" fill="#222"/></svg>`;
+}
+let P=null;
+const stopPlayer=()=>{if(P){P.stop();P=null}};
+function playerHTML(sh){
+  return `<div class="tv" id="pl"><div class="screen">${scene(sh)}<div class="live">● TAYANG</div><div class="sub">Tekan <b>Putar</b> untuk mulai menonton “${sh.title}”.</div></div>
+  <div class="ctrl"><button class="btn" data-p="play">▶ Putar</button><button class="btn alt" style="color:#fff;border-color:#4a4862" data-p="again">Ulang</button>
+  <label><input type="checkbox" data-p="voice" checked> Suara</label><label><input type="checkbox" data-p="subs" checked> Teks layar</label><div class="prog"><i></i></div></div></div>
+  <p class="meta">Suara dibacakan oleh mesin suara perangkat. Untuk latihan menyimak murni, matikan “Teks layar”.</p>`;
+}
+function scriptHTML(sh){
+  return `<details><summary>Transkrip “${sh.title}” (buka setelah menyimak)</summary><div class="script">${sh.lines.map(l=>`<p><span class="pill">${PARTS[l.p]}</span>${l.s==='N'?`<em>${esc(l.t)}</em>`:`<b>${sh.cast[l.s].n}:</b> “${esc(l.t)}”`}</p>`).join('')}</div></details>`;
+}
+function mountPlayer(sh){
+  const root=$('#pl');if(!root)return;
+  const scr=root.querySelector('.screen'),sub=root.querySelector('.sub'),bar=root.querySelector('.prog i'),btn=root.querySelector('[data-p=play]'),voice=root.querySelector('[data-p=voice]'),subs=root.querySelector('[data-p=subs]');
+  const n=sh.lines.length,hasTTS='speechSynthesis' in window;
+  let idx=-1,playing=false,tok=0,timers=[];
+  const later=(f,ms)=>timers.push(setTimeout(f,ms));
+  const clear=()=>{timers.forEach(clearTimeout);timers=[];try{hasTTS&&speechSynthesis.cancel()}catch(e){}};
+  const quiet=()=>root.querySelectorAll('.who').forEach(w=>w.classList.remove('talk'));
+  const voiceFor=()=>{try{return speechSynthesis.getVoices().find(v=>/^id/i.test(v.lang))||null}catch(e){return null}};
+  const line=l=>`<b>${l.s==='N'?'Narator':sh.cast[l.s].n}:</b> ${esc(l.t)}`;
+  function show(i){
+    const l=sh.lines[i];quiet();clear();
+    if(l.s!=='N')root.querySelector('.who-'+l.s).classList.add('talk');
+    sub.innerHTML=subs.checked?line(l):'';
+    bar.style.width=((i+1)/n*100)+'%';
+    const my=++tok,next=()=>{if(my===tok&&playing)advance()};
+    const base=1600+l.t.length*55;
+    if(voice.checked&&hasTTS){
+      try{const u=new SpeechSynthesisUtterance(l.t);u.lang='id-ID';const v=voiceFor();if(v)u.voice=v;
+        u.pitch=l.s==='N'?1:l.s==='A'?1.25:.8;u.onend=()=>later(next,500);speechSynthesis.speak(u);later(next,l.t.length*95+4000);
+      }catch(e){later(next,base)}
+    }else later(next,base);
+  }
+  function advance(){idx++;if(idx>=n)return end();show(idx)}
+  function end(){playing=false;tok++;clear();quiet();scr.classList.remove('playing');idx=-1;btn.textContent='▶ Putar lagi';sub.innerHTML='<b>Tayangan selesai.</b> Diskusikan dengan kelompok, lalu lanjutkan misi.'}
+  function pause(){playing=false;tok++;clear();quiet();scr.classList.remove('playing');btn.textContent='▶ Lanjutkan'}
+  function play(){playing=true;scr.classList.add('playing');btn.textContent='❚❚ Jeda';if(idx<0)advance();else show(idx)}
+  btn.onclick=()=>playing?pause():play();
+  root.querySelector('[data-p=again]').onclick=()=>{pause();idx=-1;play()};
+  subs.onchange=()=>{sub.innerHTML=subs.checked&&idx>=0?line(sh.lines[idx]):''};
+  if(hasTTS)try{speechSynthesis.getVoices()}catch(e){}
+  P={stop(){playing=false;tok++;clear()}};
+}
+function mountSel(){
+  const w=$('#plwrap');if(!w)return;stopPlayer();
+  const sh=SHOWS[S.sel];w.innerHTML=playerHTML(sh)+scriptHTML(sh);mountPlayer(sh);
+  document.querySelectorAll('[data-act=sel]').forEach(b=>b.classList.toggle('on',b.dataset.id===S.sel));
+}
+
+const STEPS=[['setup','Mulai',3],['materi','Bekal Materi',7],['m1','Misi 1 · Simak',7],['m2','Misi 2 · Struktur',8],['m3','Misi 3 · Susun Ulang',8],['m4','Misi 4 · Kilat',5],['m5','Misi 5 · Bahasa',7],['m6','Misi 6 · Menulis',10],['kuis','Kuis Akhir',7],['hasil','Laporan',3]];
+const TOTAL=STEPS.reduce((s,x)=>s+x[2],0);
+const idxOf=k=>STEPS.findIndex(s=>s[0]===k);
+const dur=k=>`<span class="dur">± ${STEPS[idxOf(k)][2]} menit</span>`;
+const MAX={m1:80,m2:100,m3:90,m4:70,m5:100,m6:60};
+const MAXT=Object.values(MAX).reduce((a,b)=>a+b,0);
+const SEC=20;
+const KEY='studio-anekdot-mandiri-v1';
+const fresh=()=>({kelas:'',grup:'',members:['','','',''],step:0,t0:0,m:{},tulis:{},quiz:null,qlog:[],done:{},sel:'loket',started:false});
+let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.members))S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const mem=()=>S.members.map(x=>x.trim()).filter(Boolean);
+const turnName=i=>{const m=mem();return m.length?m[i%m.length]:''};
+const wc=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
+let turnNow='';
+
+/* ---------- skor ---------- */
+function pts(k){
+  const st=S.m[k];
+  if(k==='m6')return checks().reduce((a,c)=>a+(c[1]?c[2]:0),0);
+  if(!st)return 0;
+  if(k==='m3')return (st.res||[]).reduce((a,g)=>a+g*5+(g===5?5:0),0);
+  if(k==='m4')return (st.ans||[]).filter((a,i)=>a===REBUT[i].a).length*5;
+  return (st.res||[]).filter(Boolean).length*10;
+}
+const total=()=>Object.keys(MAX).reduce((a,k)=>a+pts(k),0);
+function checks(){
+  const t=S.tulis,all=PARTS.map((_,i)=>t['p'+i]||'').join(' ');
+  return [['Jawaban 1 minimal 15 kata',wc(t.q1)>=15,10],['Jawaban 2 minimal 10 kata',wc(t.q2)>=10,10],['Judul anekdot diisi',wc(t.judul)>=1,5],
+    ...PARTS.map((p,i)=>[`Bagian ${p} minimal 5 kata`,wc(t['p'+i])>=5,4]),
+    ['Ada konjungsi temporal (lalu, kemudian, sejak itu, akhirnya…)',/\b(lalu|kemudian|sejak|akhirnya|setelah|keesokan|esok|suatu)\b/i.test(all),5],
+    ['Ada pertanyaan (tanda ?) untuk menyindir',/\?/.test(all),5],['Ada dialog (tanda petik)',/["“”]/.test(all),5]];
+}
+
+/* ---------- papan & navigasi ---------- */
+function board(){
+  if(!S.started){$('#board').innerHTML='<div class="chip">Isi data kelompok di langkah Mulai</div>';return}
+  $('#board').innerHTML=`<div class="chip on"><i style="background:#2459e8"></i>${esc(S.grup)}${S.kelas?' · '+esc(S.kelas):''}</div><div class="chip">Skor misi <b>${total()}</b>/ ${MAXT}</div>${turnNow?`<div class="chip">Giliran: <b style="font-size:18px">${esc(turnNow)}</b></div>`:''}`;
+}
+function navR(){
+  $('#steps').innerHTML=STEPS.map(([k,t],i)=>`<button data-act="go" data-s="${i}" class="${i===S.step?'on':''}${S.done[k]?' done':''}">${t}</button>`).join('');
+}
+function tick(){
+  const c=$('#clk');if(!c)return;
+  if(!S.t0){c.textContent='Waktu: belum mulai';return}
+  const s=Math.floor((Date.now()-S.t0)/1000);
+  c.textContent=`Waktu ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} / ±${TOTAL} menit`;
+}
+setInterval(tick,1000);
+const needStart=()=>`<div class="card"><h3>Isi data kelompok dulu</h3><p>Tulis nama kelompok dan anggota supaya giliran menjawab dan laporan bisa dibuat.</p><button class="btn" data-act="go" data-s="0">Ke langkah Mulai</button></div>`;
+const turnLine=name=>name?`<div class="turn"><i style="background:#2459e8"></i>Giliran membaca dan mengklik: ${esc(name)}</div><p class="meta" style="margin:0 0 4px">Bacakan soal dengan keras, diskusikan bersama, lalu ${esc(name)} yang memilih jawaban.</p>`:'';
+
+/* ---------- misi selesai ---------- */
+function finish(box,k){
+  turnNow='';S.done[k]=true;save();board();navR();
+  const nx=idxOf(k)+1;
+  box.innerHTML=`<div class="card"><h3>Misi selesai!</h3><p>Skor kelompok di misi ini: <b>${pts(k)} dari ${MAX[k]}</b>.</p>
+  <div class="row"><button class="btn" data-act="go" data-s="${nx}">Lanjut: ${STEPS[nx][1]}</button></div>
+  <p class="meta">Jawaban sudah terkunci dan akan masuk ke laporan.</p></div>`;
+}
+
+/* ---------- pilihan ganda (Misi 1, 2, 5) ---------- */
+const OFF={m1:0,m2:1,m5:2};
+function renderQ(k){
+  const box=$('#qbox');if(!box)return;
+  const items=ITEMS[k],st=S.m[k]||(S.m[k]={i:0,pick:null,res:[]});
+  if(st.i>=items.length)return finish(box,k);
+  const it=items[st.i],picked=st.pick!==null,right=picked&&st.pick===it.a;
+  turnNow=turnName(st.i+OFF[k]);board();
+  box.innerHTML=`<div class="card">${turnLine(turnNow)}
+    <div class="meta">Soal ${st.i+1} dari ${items.length} · benar +10${it.src?` · dari “${SHOWS[it.src].title}”`:''}</div>
+    <div class="dots">${items.map((_,j)=>`<span class="${st.res[j]===1?'y':st.res[j]===0?'n':''}${j===st.i?' c':''}"></span>`).join('')}</div>
+    ${it.quote?`<blockquote class="quote">${esc(it.quote)}</blockquote>`:''}
+    <p class="q">${esc(it.q)}</p>
+    <div class="opts">${it.o.map((o,j)=>`<button class="opt${picked&&j===it.a?' ok':''}${picked&&j===st.pick&&!right?' bad':''}" data-act="pick" data-k="${k}" data-o="${j}" ${picked?'disabled':''}><span>${L[j]}</span>${esc(o)}</button>`).join('')}</div>
+    ${picked?`<div class="fb"><b class="${right?'y':'n'}">${right?'Tepat! +10':'Belum tepat.'}</b> ${esc(it.e)}</div>
+      <div class="row" style="margin-top:14px"><button class="btn" data-act="next" data-k="${k}">${st.i+1<items.length?'Soal berikutnya':'Selesaikan misi'}</button></div>`:''}
+  </div>`;
+}
+
+/* ---------- Misi 3: susun ulang ---------- */
+function shuffled(n){let a;do{a=[...Array(n).keys()].sort(()=>Math.random()-.5)}while(n>1&&a.every((v,i)=>v===i));return a}
+function renderSusun(){
+  const box=$('#qbox');if(!box)return;
+  const st=S.m.m3||(S.m.m3={k:0,set:shuffled(SUSUN.length).slice(0,3),order:[],checked:false,shuf:shuffled(5),res:[]});
+  if(st.k>=3)return finish(box,'m3');
+  const A=SUSUN[st.set[st.k]];turnNow=turnName(st.k+3);board();
+  const pool=st.shuf.filter(j=>!st.order.includes(j)),filled=st.order.filter(x=>x!=null).length;
+  const got=st.checked?st.order.filter((j,i)=>j===i).length:0;
+  box.innerHTML=`<div class="card">${turnLine(turnNow)}
+   <div class="meta">Anekdot ${st.k+1} dari 3: “${A.t}” · tiap bagian tepat +5, sempurna bonus +5</div>
+   <div class="dots">${[0,1,2].map(j=>`<span class="${st.res[j]==null?'':st.res[j]===5?'y':'n'}${j===st.k?' c':''}"></span>`).join('')}</div>
+   <div class="slots">${PARTS.map((p,i)=>{const j=st.order[i];const cls=j==null?'':st.checked?(j===i?' fill ok':' fill bad'):' fill';
+     return `<div class="slot${cls}"><b>${i+1}. ${p}</b><div>${j==null?'<span class="meta">Klik kartu di bawah untuk mengisi</span>':st.checked?`${esc(A.p[j])}${j!==i?`<small>Seharusnya: ${esc(A.p[i])}</small>`:''}`:`<button class="x" data-act="sdel" data-i="${i}" title="Klik untuk mengembalikan">${esc(A.p[j])}</button>`}</div></div>`}).join('')}</div>
+   ${pool.length?`<p class="q" style="font-size:16px">Kartu acak:</p><div class="opts">${pool.map(j=>`<button class="opt" data-act="sput" data-j="${j}"><span>+</span>${esc(A.p[j])}</button>`).join('')}</div>`:''}
+   <div class="row" style="margin-top:14px">${st.checked?`<div class="fb" style="margin:0;flex:1 1 100%"><b class="${got===5?'y':'n'}">${got} dari 5 bagian tepat · +${got*5+(got===5?5:0)} poin</b></div><button class="btn" data-act="snext">${st.k<2?'Anekdot berikutnya':'Selesaikan misi'}</button>`
+     :`<button class="btn" data-act="scheck" ${filled<5?'disabled':''}>Periksa susunan</button>${filled?'<button class="btn alt" data-act="sclear">Kosongkan</button>':''}`}</div></div>`;
+}
+
+/* ---------- Misi 4: kilat benar/salah ---------- */
+let KT=null;
+const stopK=()=>{clearInterval(KT);KT=null};
+function renderKilat(){
+  const box=$('#qbox');if(!box)return;stopK();
+  const st=S.m.m4||(S.m.m4={i:0,ans:[]});
+  if(st.i>=REBUT.length)return finish(box,'m4');
+  const it=REBUT[st.i],a=st.ans[st.i],has=a!==undefined&&a!==null,ok=a===it.a;
+  turnNow=turnName(st.i);board();
+  box.innerHTML=`<div class="card">${turnLine(turnNow)}<div class="meta">Pernyataan ${st.i+1} dari ${REBUT.length} · benar +5 · waktu ${SEC} detik</div>
+   <div class="dots">${REBUT.map((y,j)=>`<span class="${st.ans[j]==null?'':st.ans[j]===y.a?'y':'n'}${j===st.i?' c':''}"></span>`).join('')}</div>
+   <div class="stmt">${esc(it.s)}</div>
+   ${has?`<div class="fb"><b class="${ok?'y':'n'}">${a==='t'?'Waktu habis!':ok?'Tepat! +5':'Belum tepat.'}</b> Pernyataan ini <b>${it.a?'BENAR':'SALAH'}</b>. ${esc(it.e)}</div><div class="row" style="margin-top:14px"><button class="btn" data-act="knext">${st.i+1<REBUT.length?'Pernyataan berikutnya':'Selesaikan misi'}</button></div>`
+   :`<div class="kbar"><i id="kbar"></i></div><div class="row"><button class="btn blue big2" data-act="kans" data-v="1">BENAR</button><button class="btn big2" data-act="kans" data-v="0">SALAH</button><span class="meta" id="ksec">${SEC} detik</span></div>`}</div>`;
+  if(!has){
+    const t0=Date.now();
+    KT=setInterval(()=>{const left=Math.max(0,SEC-(Date.now()-t0)/1000),b=$('#kbar'),s=$('#ksec');
+      if(!b){stopK();return}
+      b.style.width=(left/SEC*100)+'%';s.textContent=Math.ceil(left)+' detik';
+      if(left<=0){stopK();st.ans[st.i]='t';save();renderKilat()}},200);
+  }
+}
+
+/* ---------- Misi 6: menulis ---------- */
+function drawChecks(){
+  const c=$('#checks');if(!c)return;
+  const cs=checks(),p=cs.reduce((a,x)=>a+(x[1]?x[2]:0),0);
+  c.innerHTML=`<div class="score6"><b>${p}</b> / ${MAX.m6} poin otomatis</div><ul class="cl">${cs.map(([t,ok,v])=>`<li class="${ok?'y':''}"><span>${ok?'✓':'○'}</span>${t}<em>${v}</em></li>`).join('')}</ul>`;
+  board();
+}
+const ta=(f,ph,rows=3)=>`<textarea data-f="${f}" rows="${rows}" placeholder="${ph}">${esc(S.tulis[f]||'')}</textarea>`;
+
+/* ---------- laporan ---------- */
+function laporan(){
+  const t=S.tulis,mins=S.t0?Math.round((Date.now()-S.t0)/60000):0;
+  const nilai=Math.round(total()/MAXT*100);
+  const lines=[
+   'LAPORAN TUGAS MANDIRI: TEKS ANEKDOT',
+   'Bahasa Indonesia Kelas X · Memahami teks anekdot dari tayangan',
+   '',
+   `Kelas      : ${S.kelas||'-'}`,`Kelompok   : ${S.grup}`,`Anggota    : ${mem().join(', ')}`,
+   `Tanggal    : ${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`,
+   `Lama kerja : ±${mins} menit`,
+   '',
+   'SKOR MISI',
+   ...Object.keys(MAX).map(k=>`- ${STEPS[idxOf(k)][1]}: ${pts(k)}/${MAX[k]}${S.done[k]?'':' (belum selesai)'}`),
+   `TOTAL: ${total()}/${MAXT} → nilai kelompok ${nilai}`,
+   '',
+   'KUIS AKHIR',
+   ...(S.qlog.length?S.qlog.map(q=>`- ${q.w}: ${q.v} (${q.c}/${QUIZ.length} benar)`):['- belum dikerjakan']),
+   '',
+   'JAWABAN DISKUSI (Misi 6)',
+   `1. Krisis, reaksi, dan sindiran "Kelas Paling Bersih":\n${t.q1||'-'}`,
+   `2. Persamaan pola dengan "Seminar Hemat Energi":\n${t.q2||'-'}`,
+   '',
+   `ANEKDOT KELOMPOK: ${t.judul||'(tanpa judul)'}`,
+   ...PARTS.map((p,i)=>`${p}: ${t['p'+i]||'-'}`)];
+  return lines.join('\n');
+}
+
+/* ---------- tampilan ---------- */
+const V={
+setup(){
+  return `<h2>Tugas mandiri kelompok</h2><p class="lead">Guru sedang berhalangan, jadi kelompok kalian menjalankan sendiri seluruh permainan ini. Semua soal dinilai otomatis. Di akhir, kalian mengirim <b>laporan</b> ke guru.</p>
+  <div class="grid two"><div class="card">
+    <label class="f">Kelas<input type="text" data-k="kelas" maxlength="20" value="${esc(S.kelas)}" placeholder="Contoh: X-2"></label>
+    <label class="f">Nama kelompok<input type="text" data-k="grup" maxlength="30" value="${esc(S.grup)}" placeholder="Contoh: Kelompok 3"></label>
+    <h3 style="margin-top:8px">Anggota kelompok</h3>
+    ${S.members.map((m,i)=>`<label class="f">Anggota ${i+1}<input type="text" data-mem="${i}" maxlength="30" value="${esc(m)}" placeholder="Nama lengkap"></label>`).join('')}
+    <div class="row">${S.members.length<6?'<button class="sm" data-act="madd">+ Tambah anggota</button>':''}${S.members.length>1?'<button class="sm" data-act="mdel">− Kurangi</button>':''}</div>
+    <p class="err" id="err"></p>
+    <div class="row" style="margin-top:8px"><button class="btn" data-act="start">${S.started?'Simpan perubahan data':'Mulai tugas'}</button>
+    ${S.started?`<button class="btn alt" data-act="go" data-s="${Math.max(1,S.step)}">Lanjutkan tugas</button><button class="btn alt" data-act="reset">Hapus semua & mulai dari awal</button>`:''}</div>
+  </div><div class="card"><h3>Cara mengerjakan</h3><ol class="steps-list">
+    <li><div><b>Satu perangkat untuk satu kelompok.</b><br><span class="meta">Duduk berdekatan supaya semua anggota bisa melihat layar.</span></div><span></span></li>
+    <li><div><b>Pakai suara pelan atau earphone.</b><br><span class="meta">Tayangan bersuara. Jaga agar tidak mengganggu kelompok lain.</span></div><span></span></li>
+    <li><div><b>Bergiliran.</b><br><span class="meta">Nama di kotak “Giliran” membacakan soal dan mengklik jawaban setelah kelompok sepakat.</span></div><span></span></li>
+    <li><div><b>Jawaban hanya bisa dipilih sekali.</b><br><span class="meta">Diskusikan dulu sebelum mengklik.</span></div><span></span></li>
+    <li><div><b>Kirim laporan.</b><br><span class="meta">Di langkah Laporan, salin teksnya dan kirim ke guru lewat WhatsApp, Google Classroom, atau sesuai perintah guru.</span></div><span></span></li></ol>
+    <h3 style="margin-top:16px">Urutan tugas</h3>
+    <div class="scroll"><table><tbody>${STEPS.slice(1).map(([k,t,d])=>`<tr><td>${t}</td><td style="text-align:right;white-space:nowrap">${MAX[k]?MAX[k]+' poin':''}</td><td style="text-align:right;white-space:nowrap">${d} mnt</td></tr>`).join('')}
+    <tr><th>Total</th><th style="text-align:right">${MAXT} poin</th><th style="text-align:right">±${TOTAL} mnt</th></tr></tbody></table></div>
+    <p class="meta">Progres tersimpan di perangkat ini. Jangan menghapus riwayat browser sebelum laporan terkirim. Tayangan dan cerita di sini ditulis khusus untuk latihan.</p></div></div>`;
+},
+materi(){
+  const j=SHOWS.jalan.lines;
+  return `<h2>Bekal materi: teks anekdot</h2><p class="lead">Baca bersama-sama sebelum mulai misi. Satu anggota membacakan, yang lain menyimak. ${dur('materi')}</p>
+  <div class="card" style="margin-bottom:18px"><p style="margin:0;font-size:18px">Teks anekdot adalah cerita singkat yang lucu atau menggelitik dan berisi <b>kritik atau sindiran</b> terhadap orang, layanan publik, kebijakan, atau kebiasaan di masyarakat. Tokohnya bisa nyata atau rekaan. Kita diajak tertawa sekaligus berpikir.</p></div>
+  <h3>Struktur teks anekdot</h3>
+  <div class="parts">${PARTS.map((p,i)=>`<div class="part"><b>${p}</b>${['Pembuka; gambaran umum isi cerita.','Latar: siapa, di mana, kapan.','Kejadian janggal atau masalah yang memancing tawa.','Tanggapan tokoh atas krisis, sering berisi sindiran.','Penutup atau simpulan. Boleh ada, boleh tidak.'][i]}<small>Contoh: “${esc(j.find(l=>l.p===i).t.slice(0,70))}…”</small></div>`).join('')}</div>
+  <div class="grid cols3" style="margin-top:18px">
+   <div class="card"><h3>Ciri-ciri</h3><ul><li>Singkat dan padat</li><li>Lucu atau menggelitik</li><li>Mengandung kritik atau sindiran</li><li>Ada kejanggalan yang mengejutkan</li><li>Tokohnya bisa orang biasa atau tokoh publik</li><li>Menyindir dengan santun, bukan menghina</li></ul></div>
+   <div class="card"><h3>Kaidah kebahasaan</h3><ul><li>Kalimat lampau dan penanda waktu: <i>suatu pagi, sejak itu</i></li><li>Konjungsi temporal: <i>lalu, kemudian, akhirnya</i></li><li>Kalimat langsung (dialog)</li><li>Pertanyaan retoris</li><li>Kalimat perintah dan kata seru: <i>wah, lho</i></li><li>Kata kerja aksi: <i>menemui, menyusun</i></li></ul></div>
+   <div class="card"><h3>Menyimak video anekdot</h3><ul><li><b>Sebelum:</b> baca judul, tebak isinya, siapkan lembar simak.</li><li><b>Saat:</b> catat dialog kunci, perhatikan intonasi, tandai bagian yang membuat tertawa.</li><li><b>Sesudah:</b> urutkan ke struktur, tentukan siapa yang disindir, kaitkan dengan kehidupan nyata.</li></ul></div>
+  </div>
+  <div class="card" style="margin-top:18px"><h3>Lembar simak kelompok</h3><p class="meta">Salin tabel ini ke buku dan isi setiap selesai menonton tayangan. Buku catatan ini bisa diminta guru nanti.</p>
+   <div class="scroll"><table><thead><tr><th>Judul tayangan</th><th>Tokoh & latar</th><th>Kejanggalan (krisis)</th><th>Tanggapan (reaksi)</th><th>Siapa yang disindir?</th><th>Pesan</th></tr></thead><tbody>${['Jalan Laporan','Loket yang Beristirahat','Seminar Hemat Energi','Kelas Paling Bersih'].map(x=>`<tr><td>${x}</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="row" style="margin-top:20px"><button class="btn" data-act="go" data-s="2">Sudah paham, masuk Misi 1</button></div>`;
+},
+m1(){
+  if(!S.started)return needStart();
+  return `<h2>Misi 1 · Tonton dan simak “Jalan Laporan”</h2><p class="lead">Tonton tayangan sampai habis sambil mengisi lembar simak. Boleh diputar ulang. Setelah itu, jawab 8 soal secara bergiliran. ${dur('m1')}</p>
+  <div class="grid two"><div>${playerHTML(SHOWS.jalan)}${scriptHTML(SHOWS.jalan)}</div><div id="qbox"></div></div>`;
+},
+m2(){
+  if(!S.started)return needStart();
+  return `<h2>Misi 2 · Tebak struktur</h2><p class="lead">Tonton kedua tayangan (A dan B). Lalu tentukan bagian struktur dari 10 penggalan yang muncul. ${dur('m2')}</p>
+  <div class="grid two"><div><div class="tabs"><button class="sm" data-act="sel" data-id="loket">Tayangan A: Loket yang Beristirahat</button><button class="sm" data-act="sel" data-id="seminar">Tayangan B: Seminar Hemat Energi</button></div><div id="plwrap"></div></div><div id="qbox"></div></div>`;
+},
+m3(){
+  if(!S.started)return needStart();
+  return `<h2>Misi 3 · Susun ulang anekdot</h2><p class="lead">Kalimat dalam tiga anekdot diacak. Klik kartu sesuai urutan struktur: abstraksi, orientasi, krisis, reaksi, koda. ${dur('m3')}</p>
+  <div class="grid two"><div id="qbox"></div><div class="card"><h3>Kunci menyusun</h3><ul><li><b>Abstraksi:</b> kalimat umum, belum ada tokoh khusus.</li><li><b>Orientasi:</b> muncul tokoh, tempat, atau waktu.</li><li><b>Krisis:</b> kejadian yang janggal.</li><li><b>Reaksi:</b> tokoh menanggapi, biasanya dengan dialog menyindir.</li><li><b>Koda:</b> sering diawali “sejak itu”, “esok harinya”, “hari itu”.</li></ul><p class="meta">Salah klik? Klik kalimat di kotak untuk mengembalikannya, sebelum menekan Periksa.</p></div></div>`;
+},
+m4(){
+  if(!S.started)return needStart();
+  return `<h2>Misi 4 · Kilat benar atau salah</h2><p class="lead">Ada 14 pernyataan, masing-masing hanya ${SEC} detik! Diskusikan cepat, lalu pilih BENAR atau SALAH. Jika waktu habis, poin hangus. ${dur('m4')}</p><div id="qbox" style="max-width:860px"></div>`;
+},
+m5(){
+  if(!S.started)return needStart();
+  return `<h2>Misi 5 · Bedah bahasa</h2><p class="lead">Kalimat-kalimat ini diambil dari tayangan tadi. Temukan kaidah kebahasaan yang membuat anekdot terasa hidup dan menyindir. ${dur('m5')}</p>
+  <div class="grid two"><div id="qbox"></div><div class="card"><h3>Kartu bantuan</h3><ul><li><b>Penanda waktu:</b> suatu pagi, siang itu, sejak itu</li><li><b>Konjungsi temporal:</b> lalu, kemudian, akhirnya, sejak itu</li><li><b>Pertanyaan retoris:</b> pertanyaan yang tidak butuh jawaban, untuk menyindir</li><li><b>Kalimat perintah:</b> matikan, kurangi, silakan</li><li><b>Kata seru:</b> wah, lho, oh</li><li><b>Kata kerja aksi:</b> datang, menemui, menyusun</li><li><b>Ironi:</b> mengatakan kebalikan dari kenyataan untuk menyindir</li></ul></div></div>`;
+},
+m6(){
+  if(!S.started)return needStart();
+  return `<h2>Misi 6 · Simak dan menulis anekdot</h2><p class="lead">Tonton tayangan terakhir, jawab dua pertanyaan diskusi, lalu tulis anekdot kelompok kalian sendiri. Semua tulisan otomatis tersimpan dan masuk ke laporan untuk dinilai guru. ${dur('m6')}</p>
+  <div class="grid two"><div>${playerHTML(SHOWS.kelas)}${scriptHTML(SHOWS.kelas)}
+   <div class="card" style="margin-top:14px"><h3>Diskusi</h3>
+    <label class="f">1. Dalam “Kelas Paling Bersih”, apa krisisnya, apa reaksinya, dan siapa atau apa yang disindir?${ta('q1','Tulis jawaban kelompok…',4)}</label>
+    <label class="f">2. Apa persamaan pola sindirannya dengan “Seminar Hemat Energi”?${ta('q2','Tulis jawaban kelompok…',3)}</label>
+    <h3 style="margin-top:16px">Anekdot kelompok kami</h3><p class="meta" style="margin-top:0">Tentang kejadian di sekolah atau lingkungan sekitar. Sindir perilaku atau kebijakan dengan santun, jangan menyebut nama orang asli. Gunakan pertanyaan retoris, konjungsi temporal, dan dialog.</p>
+    <label class="f">Judul<input type="text" data-f="judul" maxlength="60" value="${esc(S.tulis.judul||'')}" placeholder="Judul anekdot"></label>
+    ${PARTS.map((p,i)=>`<label class="f">${p} <span class="meta">· ${['gambaran umum','tokoh, tempat, waktu','kejadian janggal','tanggapan tokoh, sindiran','penutup'][i]}</span>${ta('p'+i,'Tulis bagian '+p.toLowerCase()+'…',i===2||i===3?3:2)}</label>`).join('')}
+   </div></div>
+  <div class="card sticky"><h3>Periksa otomatis</h3><div id="checks"></div><p class="meta">Poin otomatis hanya memeriksa kelengkapan. Isi tulisan tetap dinilai oleh guru dari laporan.</p>
+   <div class="row" style="margin-top:10px"><button class="btn blue" data-act="m6done">Selesai, lanjut ke Kuis</button></div></div></div>`;
+},
+kuis(){
+  if(!S.started)return needStart();
+  const q=S.quiz;
+  if(!q)return `<h2>Kuis akhir</h2><p class="lead">15 soal pilihan ganda tentang teks anekdot dan keempat tayangan. Kerjakan <b>kuis kelompok</b> terlebih dahulu (wajib). Jika waktu masih ada, setiap anggota boleh mengerjakan kuis individu. ${dur('kuis')}</p>
+   <div class="grid two"><div class="card"><h3>Kuis kelompok (wajib)</h3><p>Dikerjakan bersama, bergiliran membacakan soal.</p><button class="btn" data-act="qstart" data-m="g">Mulai kuis kelompok</button></div>
+   <div class="card"><h3>Kuis individu (opsional)</h3><label class="f">Nama anggota<select id="qwho">${mem().map(m=>`<option>${esc(m)}</option>`).join('')}</select></label><p class="meta">Anggota lain tidak boleh membantu.</p><button class="btn alt" data-act="qstart" data-m="i">Mulai kuis individu</button></div></div>
+   ${S.qlog.length?`<div class="card" style="margin-top:18px"><h3>Sudah dikerjakan</h3><ul>${S.qlog.map(l=>`<li>${esc(l.w)}: <b>${l.v}</b></li>`).join('')}</ul><button class="btn" data-act="go" data-s="${idxOf('hasil')}" style="margin-top:10px">Ke Laporan</button></div>`:''}`;
+  const who=q.m==='g'?`Kuis kelompok ${S.grup}`:`Kuis individu: ${q.name}`,N=QUIZ.length;
+  if(q.i>=N){
+    const c=q.picks.filter((p,i)=>p===QUIZ[i].a).length,v=Math.round(c/N*100);
+    turnNow='';board();
+    return `<h2>${esc(who)}</h2><div class="grid two"><div class="card"><div class="big">${v}</div><p><b>${c} dari ${N}</b> jawaban benar. ${v>=80?'Luar biasa, pemahaman tentang anekdot sudah kuat.':v>=60?'Bagus! Pelajari lagi pembahasan soal yang masih salah.':'Baca lagi Bekal Materi dan pembahasan di samping.'}</p>
+     <div class="row"><button class="btn" data-act="qagain">Kuis berikutnya (individu)</button><button class="btn alt" data-act="go" data-s="${idxOf('hasil')}">Ke Laporan</button></div></div>
+     <div class="card"><h3>Pembahasan</h3>${QUIZ.map((x,i)=>`<p style="margin:8px 0"><b style="color:var(--${q.picks[i]===x.a?'ok':'bad'})">${i+1}. ${q.picks[i]===x.a?'Benar':'Salah'}</b> · Jawaban: ${esc(x.o[x.a])}</p>`).join('')}</div></div>`;
+  }
+  const x=QUIZ[q.i],p=q.picks[q.i],picked=p!=null,right=p===x.a;
+  turnNow=q.m==='g'?turnName(q.i):q.name;board();
+  return `<h2>Kuis akhir</h2><div class="card" style="max-width:820px">${q.m==='g'?turnLine(turnNow):''}<div class="meta">${esc(who)} · Soal ${q.i+1} dari ${N}</div>
+   <div class="dots">${QUIZ.map((y,j)=>`<span class="${q.picks[j]==null?'':q.picks[j]===y.a?'y':'n'}${j===q.i?' c':''}"></span>`).join('')}</div>
+   <p class="q">${esc(x.q)}</p><div class="opts">${x.o.map((o,j)=>`<button class="opt${picked&&j===x.a?' ok':''}${picked&&j===p&&!right?' bad':''}" data-act="qpick" data-o="${j}" ${picked?'disabled':''}><span>${L[j]}</span>${esc(o)}</button>`).join('')}</div>
+   ${picked?`<div class="fb"><b class="${right?'y':'n'}">${right?'Benar!':'Belum tepat.'}</b> ${esc(x.e)}</div><div class="row" style="margin-top:14px"><button class="btn" data-act="qnext">${q.i+1<N?'Soal berikutnya':'Lihat nilai'}</button></div>`:''}</div>`;
+},
+hasil(){
+  if(!S.started)return needStart();
+  const left=STEPS.slice(2,9).filter(([k])=>!S.done[k]).map(s=>s[1]);
+  const nilai=Math.round(total()/MAXT*100);
+  return `<h2>Laporan untuk guru</h2><p class="lead">Salin laporan di bawah, lalu kirim ke guru lewat WhatsApp, Google Classroom, atau cara yang diminta guru. Bisa juga difoto atau di-screenshot. ${dur('hasil')}</p>
+  ${left.length?`<div class="warn">Masih ada yang belum selesai: ${left.join(', ')}. Laporan tetap bisa dikirim, tetapi sebaiknya selesaikan dulu.</div>`:''}
+  <div class="grid two"><div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(S.grup)}</h3><button class="btn" data-act="copy">Salin laporan</button></div><p class="meta" id="cmsg" style="min-height:20px"></p>
+   <textarea id="lap" readonly rows="22" class="lap">${esc(laporan())}</textarea></div>
+  <div class="card"><div class="big">${nilai}</div><p style="margin-top:4px"><b>Nilai kelompok</b> dari skor misi ${total()} / ${MAXT}</p>
+   ${Object.keys(MAX).map(k=>`<div class="lb"><span>${STEPS[idxOf(k)][1]}</span><div class="track"><div class="bar" style="width:${Math.max(8,pts(k)/MAX[k]*100)}%">${pts(k)}</div></div></div>`).join('')}
+   <h3 style="margin-top:18px">Refleksi kelompok</h3><p class="meta">Diskusikan, lalu tuliskan di buku catatan:</p><ul><li>Bagian struktur mana yang paling mudah dan paling sulit ditemukan saat menyimak?</li><li>Apa bedanya menyindir dengan menghina?</li><li>Dari empat tayangan, mana yang kritiknya paling dekat dengan kehidupan kalian?</li></ul></div></div>`;
+}};
+
+function render(){
+  stopPlayer();stopK();turnNow='';
+  const k=STEPS[S.step][0];
+  $('#app').innerHTML=V[k]();
+  if(S.started){
+    if(k==='m1'){mountPlayer(SHOWS.jalan);renderQ('m1')}
+    if(k==='m2'){mountSel();renderQ('m2')}
+    if(k==='m3')renderSusun();
+    if(k==='m4')renderKilat();
+    if(k==='m5')renderQ('m5');
+    if(k==='m6'){mountPlayer(SHOWS.kelas);drawChecks()}
+  }
+  board();navR();tick();save();
+}
+
+const ACT={
+  go(d){S.step=+d.s;render();window.scrollTo({top:0,behavior:'smooth'})},
+  madd(){if(S.members.length<6){S.members.push('');render()}},
+  mdel(){if(S.members.length>1){S.members.pop();render()}},
+  start(){
+    const e=$('#err');
+    if(!S.grup.trim()){e.textContent='Nama kelompok belum diisi.';return}
+    if(mem().length<1){e.textContent='Tulis minimal satu nama anggota.';return}
+    if(!S.started){S.started=true;S.t0=Date.now()}
+    S.step=Math.max(1,S.step);render();window.scrollTo({top:0})
+  },
+  reset(d,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Yakin? Klik sekali lagi';return}S=fresh();render()},
+  sel(d){S.sel=d.id;save();mountSel()},
+  pick(d){const st=S.m[d.k];if(!st||st.pick!==null)return;st.pick=+d.o;st.res[st.i]=st.pick===ITEMS[d.k][st.i].a?1:0;save();renderQ(d.k)},
+  next(d){const st=S.m[d.k];st.i++;st.pick=null;save();renderQ(d.k)},
+  sput(d){const st=S.m.m3;if(st.checked)return;const i=[0,1,2,3,4].find(x=>st.order[x]==null);if(i==null)return;st.order[i]=+d.j;save();renderSusun()},
+  sdel(d){const st=S.m.m3;if(st.checked)return;st.order[+d.i]=null;while(st.order.length&&st.order[st.order.length-1]==null)st.order.pop();save();renderSusun()},
+  sclear(){S.m.m3.order=[];save();renderSusun()},
+  scheck(){const st=S.m.m3;if(st.checked||st.order.filter(x=>x!=null).length<5)return;st.checked=true;st.res[st.k]=st.order.filter((j,i)=>j===i).length;save();renderSusun()},
+  snext(){const st=S.m.m3;st.k++;st.order=[];st.checked=false;st.shuf=shuffled(5);save();renderSusun()},
+  kans(d){const st=S.m.m4;if(st.ans[st.i]!=null)return;stopK();st.ans[st.i]=+d.v;save();renderKilat()},
+  knext(){S.m.m4.i++;save();renderKilat()},
+  m6done(){S.done.m6=true;S.step=idxOf('kuis');render();window.scrollTo({top:0})},
+  qstart(d){S.quiz={m:d.m,name:d.m==='i'?($('#qwho')||{}).value||'':'',i:0,picks:[],added:false};render();window.scrollTo({top:0})},
+  qpick(d){const q=S.quiz;if(q.picks[q.i]!=null)return;q.picks[q.i]=+d.o;render()},
+  qnext(){const q=S.quiz;q.i++;if(q.i>=QUIZ.length&&!q.added){const c=q.picks.filter((p,i)=>p===QUIZ[i].a).length;q.added=true;const n=S.qlog.filter(l=>l.m===q.m&&l.name===q.name).length;S.qlog.push({m:q.m,name:q.name,c,v:Math.round(c/QUIZ.length*100),w:(q.m==='g'?'Kuis kelompok':'Individu – '+q.name)+(n?` (percobaan ke-${n+1})`:'')});if(q.m==='g')S.done.kuis=true}render();window.scrollTo({top:0})},
+  qagain(){S.quiz=null;render()},
+  copy(){
+    const t=$('#lap'),m=$('#cmsg'),txt=laporan();
+    const manual=()=>{t.focus();t.select();m.textContent='Teks sudah dipilih. Tekan Ctrl+C (laptop) atau tahan lalu pilih Salin (HP).'};
+    try{navigator.clipboard.writeText(txt).then(()=>{m.textContent='Laporan tersalin! Tempel (paste) di WhatsApp atau Google Classroom.'},manual)}catch(e){manual()}
+  }
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset,b)});
+document.addEventListener('input',e=>{
+  const d=e.target.dataset||{};
+  if(d.mem!=null){S.members[+d.mem]=e.target.value;save()}
+  if(d.k){S[d.k]=e.target.value;save()}
+  if(d.f){S.tulis[d.f]=e.target.value;save();drawChecks()}
+});
+render();
+}
+</script>
+</body>
+</html>
